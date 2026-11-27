@@ -43,8 +43,9 @@ Options:
       check e.flag == "list_options"
       let opts = listOpts(e.help)
       for o in [
-        "-h", "--help", "-n", "--dry-run", "-c", "--config", "--version", "--completion"
+        "-h", "--help", "-n", "--dry-run", "-c", "--config", "--version",
+        "--completion", "--list-actions", "--list-targets",
       ]:
         check o in opts
       check "--config=CONFIG" notin opts
-      check "--list-actions" notin opts # hidden flags stay hidden
+      check "--list-options" notin opts # hidden flags stay hidden

@@ -28,18 +28,8 @@ template buildParser*(): untyped =
     flag("-v", "--verbose", help = "Show detailed output")
     flag("--version", help = "Show program version and exit", shortcircuit = true)
     flag("--completion", help = "Install Bash completion script", shortcircuit = true)
-    flag(
-      "--list-actions",
-      help = "List all available actions",
-      hidden = true,
-      shortcircuit = true,
-    )
-    flag(
-      "--list-targets",
-      help = "List all available targets",
-      hidden = true,
-      shortcircuit = true,
-    )
+    flag("--list-actions", help = "List all available actions", shortcircuit = true)
+    flag("--list-targets", help = "List all available targets", shortcircuit = true)
     flag(
       "--list-options",
       help = "List all available options",
