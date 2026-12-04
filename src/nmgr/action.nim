@@ -1,5 +1,5 @@
 import std/[algorithm, os, paths, strformat, strutils]
-import ./[errors, jobs, logging, nomad]
+import ./[config, errors, jobs, logging, nomad]
 
 type Action* = enum
   acUp = "up"
@@ -19,7 +19,16 @@ const
 
 using
   jobs: seq[NomadJob]
+  config: Config
   nomad: NomadClient
+
+func rank(job: NomadJob, config): int =
+  ## Infra jobs sort by their position in config; others sort last
+  let infraJobIdx = config.infraJobs.find(job.name)
+  if infraJobIdx >= 0:
+    infraJobIdx
+  else:
+    high(int)
 
 proc selectTask(nomad; job: NomadJob): string =
   let tasks = nomad.tasks(job.name)
@@ -41,8 +50,9 @@ proc selectTask(nomad; job: NomadJob): string =
     except CatchableError:
       echo "Please enter a valid number."
 
-proc up(jobs, nomad) =
-  for job in jobs:
+proc up(jobs, config, nomad) =
+  # Infra first in config order, then services by name
+  for job in jobs.sortedByIt((it.rank(config), it.name)):
     if job.isRunning:
       debug fmt"Job {job.name} is already running"
       # No continue here since job spec or configs might have changed,
@@ -51,9 +61,9 @@ proc up(jobs, nomad) =
     debug fmt"Bringing job UP: {job.name}"
     nomad.runJob(job)
 
-proc down(jobs, nomad) =
-  # NOTE: Target selection orders infra jobs first, whence reversed
-  for job in jobs.reversed:
+proc down(jobs, config, nomad) =
+  # Reverse of `up`: services by name, then infra in reverse config order
+  for job in jobs.sortedByIt((it.rank(config), it.name)).reversed:
     if not job.isRunning:
       debug fmt"Job {job.name} is not running; skipping"
       continue
@@ -127,12 +137,12 @@ proc edit(job: NomadJob) =
   let cmd = parseCmdLine(editor) & $spec
   discard runProcess(cmd)
 
-proc perform*(action: Action, jobs; nomad) =
+proc perform*(action: Action, jobs, config, nomad) =
   case action
   of acUp:
-    up(jobs, nomad)
+    up(jobs, config, nomad)
   of acDown:
-    down(jobs, nomad)
+    down(jobs, config, nomad)
   of acFind, acList:
     for job in jobs:
       echo job.name

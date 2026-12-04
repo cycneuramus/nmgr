@@ -52,7 +52,7 @@ proc main() =
   if action in singleJobActions and targeted.len > 1:
     raise newException(NmgrError, fmt"The '{action}' action only supports a single job")
 
-  action.perform(targeted, nomad)
+  action.perform(targeted, config, nomad)
 
 when isMainModule:
   try:
