@@ -22,7 +22,7 @@ proc main() =
     ensureDefaultConfig()
 
   let
-    config = parseConfig(args.config_opt.get($defaultConfigPath).Path)
+    config = parseConfig(args.config_opt.get($defaultConfigPath).Path.expandTilde())
     action =
       try:
         parseEnum[Action](args.action)

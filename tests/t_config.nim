@@ -29,6 +29,7 @@ pattern = "postgres"
 """
     )
     check cfg.baseDir == getHomeDir() / Path("nomad")
+    check cfg.baseDir == Path("~/nomad").expandTilde()
     check cfg.ignoreDirs == @[Path("archive"), Path("tmp")]
     check cfg.infraJobs == @["traefik", "consul"]
     check cfg.jobConfigPatterns == @[".env", "config."]
