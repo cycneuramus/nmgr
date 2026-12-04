@@ -48,5 +48,5 @@ func runningAllocId*(allocs: JsonNode): string =
 func runningJobNames*(jobs: JsonNode): seq[string] =
   for job in jobs.getElems():
     let name = job{"Name"}.getStr()
-    if name.len > 0 and job{"Status"}.getStr() == "running":
+    if name.len > 0 and job{"Status"}.getStr() != "dead":
       result.add(name)

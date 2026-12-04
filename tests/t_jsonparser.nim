@@ -58,12 +58,13 @@ suite "allocations and job lists":
     check (%*[{"ID": "old", "ClientStatus": "failed"}]).runningAllocId == ""
     check newJArray().runningAllocId == ""
 
-  test "runningJobNames filters by status":
+  test "runningJobNames keeps everything except dead":
     let jobs =
       %*[
         {"Name": "web", "Status": "running"},
         {"Name": "db", "Status": "dead"},
         {"Name": "api", "Status": "pending"},
+        {"Name": "job", "Status": "complete"},
         {"Name": "", "Status": "running"},
       ]
-    check jobs.runningJobNames == @["web"]
+    check jobs.runningJobNames == @["web", "api", "job"]
