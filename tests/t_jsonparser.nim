@@ -1,6 +1,5 @@
 import std/[algorithm, json, unittest]
-import nmgr/errors
-import nmgr/nomad/jsonparser
+import nmgr/[errors, nomad]
 
 suite "parseNomadJson":
   test "parses valid JSON":

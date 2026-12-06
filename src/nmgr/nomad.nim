@@ -1,13 +1,11 @@
-import std/[algorithm, json, osproc, paths, streams, strformat, strutils]
+import std/[algorithm, json, osproc, paths, sequtils, streams, strformat, strutils]
 import ./[errors, jobs, logging]
-import ./nomad/[api, jsonparser]
 
 type
   Runner* = proc(cmd: seq[string], workingDir: Path): int
   Capturer* = proc(cmd: seq[string], workingDir: Path): string
   NomadClient* = object
     dryRun*, detach*, purge*: bool
-    api*: NomadApi
     runCmd*: Runner
     captureCmd*: Capturer
 
@@ -23,11 +21,63 @@ proc captureProcess*(cmd: seq[string], workingDir = Path("")): string =
   let process = startProcess(cmd[0], $workingDir, cmd[1 ..^ 1], options = {poUsePath})
   defer:
     process.close()
+  # `nomad operator api` reads stdin to EOF when it is not a TTY.
+  process.inputStream.close()
   result = process.outputStream.readAll()
   let errOut = process.errorStream.readAll().strip()
   if process.waitForExit() != 0:
     let cmdStr = cmd.join(" ")
     raise newException(NomadError, fmt"{cmdStr} failed: {errOut}")
+
+proc parseNomadJson*(body: string): JsonNode =
+  debug "Parsing JSON response"
+  try:
+    parseJson(body)
+  except JsonParsingError as e:
+    raise newException(NomadError, fmt"Failed to parse JSON response: {e.msg}")
+
+iterator tasks(job: JsonNode): JsonNode =
+  for group in job{"TaskGroups"}.getElems():
+    for task in group{"Tasks"}.getElems():
+      yield task
+
+func collectImages(node: JsonNode, images: var seq[string]) =
+  if node.isNil:
+    return
+  case node.kind
+  of JObject:
+    let image = node{"image"}.getStr()
+    if image.len > 0:
+      images.add(image)
+    for _, value in node:
+      collectImages(value, images)
+  of JArray:
+    for item in node:
+      collectImages(item, images)
+  else:
+    discard
+
+func images*(job: JsonNode): seq[string] =
+  for task in job.tasks:
+    collectImages(task{"Config"}, result)
+  result.deduplicate()
+
+func taskNames*(job: JsonNode): seq[string] =
+  for task in job.tasks:
+    let name = task{"Name"}.getStr()
+    if name.len > 0:
+      result.add(name)
+
+func runningAllocId*(allocs: JsonNode): string =
+  for alloc in allocs.getElems():
+    if alloc{"ClientStatus"}.getStr() == "running":
+      return alloc{"ID"}.getStr()
+
+func runningJobNames*(jobs: JsonNode): seq[string] =
+  for job in jobs.getElems():
+    let name = job{"Name"}.getStr()
+    if name.len > 0 and job{"Status"}.getStr() != "dead":
+      result.add(name)
 
 using self: NomadClient
 
@@ -39,11 +89,15 @@ proc run(self; cmd: seq[string], workingDir = Path("")): int =
   debug fmt"Executing: {cmdStr}"
   self.runCmd(cmd, workingDir)
 
-proc fetchJson(self; path: string): JsonNode =
-  self.api.get(path).parseNomadJson()
+proc api(self; path: string): JsonNode =
+  # Force GET: `operator api` defaults to POST when stdin is not a TTY
+
+  self
+  .captureCmd(@["nomad", "operator", "api", "-X", "GET", path], Path(""))
+  .parseNomadJson()
 
 proc liveImages*(self; jobName: string): seq[string] =
-  self.fetchJson("/v1/job/" & jobName).images.sorted()
+  self.api("/v1/job/" & jobName).images.sorted()
 
 proc specImages*(self; job: NomadJob): seq[string] =
   let output = self.captureCmd(
@@ -52,17 +106,17 @@ proc specImages*(self; job: NomadJob): seq[string] =
   output.parseNomadJson(){"Job"}.images.sorted()
 
 proc tasks*(self; jobName: string): seq[string] =
-  result = self.fetchJson("/v1/job/" & jobName).taskNames()
+  result = self.api("/v1/job/" & jobName).taskNames()
   if result.len == 0:
     raise newException(NomadError, fmt"No tasks found for {jobName}")
 
 proc allocId*(self; jobName: string): string =
-  result = self.fetchJson("/v1/job/" & jobName & "/allocations").runningAllocId()
+  result = self.api("/v1/job/" & jobName & "/allocations").runningAllocId()
   if result.len == 0:
     raise newException(NomadError, fmt"No allocation found for {jobName}")
 
 proc runningJobNames*(self): seq[string] =
-  result = self.fetchJson("/v1/jobs").runningJobNames()
+  result = self.api("/v1/jobs").runningJobNames()
   debug fmt"Running jobs from API: {result}"
 
 proc runJob*(self; job: NomadJob) =
@@ -77,16 +131,13 @@ proc runJob*(self; job: NomadJob) =
     info fmt"Started job: {job.name}"
 
 proc stopJob*(self; jobName: string) =
-  if self.dryRun:
-    info fmt"[DRY RUN] DELETE /v1/job/{jobName}?purge={self.purge}"
-    return
-
-  var queryParams: seq[(string, string)] = @[]
+  var cmd = @["nomad", "job", "stop"]
   if self.purge:
-    queryParams.add(("purge", "true"))
-
-  discard self.api.delete("/v1/job/" & jobName, queryParams)
-  info fmt"Stopped job: {jobName} (purge={self.purge})"
+    cmd.add("-purge")
+  if self.run(cmd & jobName) != 0:
+    raise newException(NomadError, fmt"'nomad job stop' failed for {jobName}")
+  if not self.dryRun:
+    info fmt"Stopped job: {jobName} (purge={self.purge})"
 
 proc tailLogs*(self; taskName: string, jobName: string) =
   let allocId = self.allocId(jobName)

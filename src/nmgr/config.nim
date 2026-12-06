@@ -16,7 +16,6 @@ type
     infraJobs*: seq[string]
     jobConfigPatterns*: seq[string]
     filters*: Table[string, Filter]
-    server*: string
 
 const defaultConfig = staticRead("../../data/config")
 let defaultConfigPath* = appdirs.getConfigDir() / Path("nmgr/config")
@@ -43,7 +42,6 @@ proc parseConfig*(configPath: Path): Config =
     infraJobs = parser.getSectionValue("general", "infra_jobs", "").splitWhitespace
     jobConfigPatterns =
       parser.getSectionValue("general", "job_config_patterns", "").splitWhitespace
-    server = parser.getSectionValue("general", "nomad_url", "http://127.0.0.1:4646")
 
   for section in parser.sections:
     if section.startsWith("filter."):
@@ -57,4 +55,4 @@ proc parseConfig*(configPath: Path): Config =
         excludeInfra: filter.getOrDefault("exclude_infra", "false").parseBool,
       )
 
-  debug fmt"Config loaded: baseDir={result.baseDir}, server={result.server}, filters={result.filters.keys().toSeq()}"
+  debug fmt"Config loaded: baseDir={result.baseDir}, filters={result.filters.keys().toSeq()}"

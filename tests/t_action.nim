@@ -1,4 +1,4 @@
-import std/[envvars, httpclient, sequtils, tables, unittest]
+import std/[envvars, sequtils, tables, unittest]
 import nmgr/[action, config, errors]
 import ./helpers
 
@@ -32,11 +32,11 @@ suite "down":
       cfg,
       f.client,
     )
-    check f.requests ==
+    check f.commands.mapIt(it[0]) ==
       @[
-        (HttpDelete, testServer & "/v1/job/zeta"),
-        (HttpDelete, testServer & "/v1/job/api"),
-        (HttpDelete, testServer & "/v1/job/traefik"),
+        @["nomad", "job", "stop", "zeta"],
+        @["nomad", "job", "stop", "api"],
+        @["nomad", "job", "stop", "traefik"],
       ]
 
 suite "reconcile":

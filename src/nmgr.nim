@@ -1,6 +1,5 @@
 import std/[os, paths, strformat]
 import ./nmgr/[action, cli, config, errors, jobs, logging, nomad, target]
-import ./nmgr/nomad/api
 import pkg/argparse
 
 proc main() =
@@ -32,7 +31,6 @@ proc main() =
       dryRun: args.dry_run,
       detach: args.detach,
       purge: args.purge,
-      api: NomadApi(server: config.server, send: httpTransport()),
       runCmd: runProcess,
       captureCmd: captureProcess,
     )

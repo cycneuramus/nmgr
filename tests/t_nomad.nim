@@ -1,24 +1,15 @@
-import std/[httpclient, json, paths, tables, unittest]
+import std/[json, paths, tables, unittest]
 import nmgr/[errors, nomad]
-import nmgr/nomad/api
 import ./helpers
 
-suite "NomadApi":
-  test "adds a leading slash to the path":
+suite "operator api":
+  test "queries through the nomad CLI":
     let f = newFake()
-    discard f.client.api.get("v1/jobs")
-    check f.requests == @[(HttpGet, testServer & "/v1/jobs")]
-
-  test "tolerates a trailing slash on the server":
-    let f = newFake()
-    let api = NomadApi(server: testServer & "/", send: f.client.api.send)
-    discard api.get("/v1/jobs")
-    check f.requests[0][1] == testServer & "/v1/jobs"
-
-  test "encodes query parameters":
-    let f = newFake()
-    discard f.client.api.delete("/v1/job/web", @[("purge", "true")])
-    check f.requests == @[(HttpDelete, testServer & "/v1/job/web?purge=true")]
+    f.responses["/v1/jobs"] =
+      $(%*[{"Name": "web", "Status": "running"}, {"Name": "db", "Status": "dead"}])
+    check f.client.runningJobNames == @["web"]
+    check f.captures ==
+      @[(@["nomad", "operator", "api", "-X", "GET", "/v1/jobs"], Path(""))]
 
 suite "runJob":
   test "runs the spec from its own directory":
@@ -46,20 +37,26 @@ suite "runJob":
     check f.commands.len == 0
 
 suite "stopJob":
-  test "purge adds query parameter":
+  test "purge adds the flag":
     let f = newFake()
     f.client(purge = true).stopJob("web")
-    check f.requests == @[(HttpDelete, testServer & "/v1/job/web?purge=true")]
+    check f.commands == @[(@["nomad", "job", "stop", "-purge", "web"], Path(""))]
 
-  test "no purge sends plain DELETE":
+  test "no purge stops without flags":
     let f = newFake()
     f.client.stopJob("web")
-    check f.requests == @[(HttpDelete, testServer & "/v1/job/web")]
+    check f.commands == @[(@["nomad", "job", "stop", "web"], Path(""))]
 
-  test "dry run sends no request":
+  test "non-zero exit raises NomadError":
+    let f = newFake()
+    f.exitCodes = @[1]
+    expect NomadError:
+      f.client.stopJob("web")
+
+  test "dry run executes nothing":
     let f = newFake()
     f.client(dryRun = true, purge = true).stopJob("web")
-    check f.requests.len == 0
+    check f.commands.len == 0
 
 suite "queries":
   test "allocId picks the running allocation":
@@ -117,6 +114,9 @@ suite "real processes":
 
   test "captureProcess returns stdout":
     check captureProcess(@["sh", "-c", "echo hi"]) == "hi\n"
+
+  test "captureProcess closes stdin":
+    check captureProcess(@["sh", "-c", "timeout 2 cat"]) == ""
 
   test "captureProcess raises NomadError on failure":
     expect NomadError:

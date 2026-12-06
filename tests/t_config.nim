@@ -17,7 +17,6 @@ base_dir = "~/nomad"
 ignore_dirs = "archive  tmp"
 infra_jobs = "traefik consul"
 job_config_patterns = ".env config."
-nomad_url = "http://nomad.lan:4646"
 
 [filter.web]
 pattern = "traefik.enable=true"
@@ -33,7 +32,6 @@ pattern = "postgres"
     check cfg.ignoreDirs == @[Path("archive"), Path("tmp")]
     check cfg.infraJobs == @["traefik", "consul"]
     check cfg.jobConfigPatterns == @[".env", "config."]
-    check cfg.server == "http://nomad.lan:4646"
     check cfg.filters.len == 2
     check cfg.filters["web"] ==
       Filter(
@@ -47,7 +45,6 @@ pattern = "postgres"
   test "applies defaults for missing keys":
     let cfg = configFrom("[general]\nbase_dir = \"/srv/jobs\"\n")
     check cfg.baseDir == Path("/srv/jobs")
-    check cfg.server == "http://127.0.0.1:4646"
     check cfg.ignoreDirs.len == 0
     check cfg.infraJobs.len == 0
     check cfg.filters.len == 0
@@ -55,7 +52,7 @@ pattern = "postgres"
   test "default config parses":
     const shipped = staticRead("../data/config")
     let cfg = configFrom(shipped)
-    check cfg.server.len > 0
+    check cfg.baseDir == Path("~/nomad").expandTilde()
 
   test "missing file raises ConfigError":
     expect ConfigError:

@@ -1,15 +1,10 @@
-import std/[dirs, httpclient, json, paths, tables, uri]
+import std/[dirs, json, paths, tables]
 import nmgr/[jobs, nomad]
-import nmgr/nomad/api
-
-const testServer* = "http://nomad.test:4646"
 
 type
-  ApiCall* = (HttpMethod, string)
   CmdCall* = (seq[string], Path)
   FakeNomad* = ref object
     responses*: Table[string, string]
-    requests*: seq[ApiCall]
     commands*: seq[CmdCall]
     captures*: seq[CmdCall]
     exitCodes*: seq[int]
@@ -19,10 +14,6 @@ proc newFake*(): FakeNomad =
   FakeNomad()
 
 proc client*(f: FakeNomad, dryRun = false, detach = false, purge = false): NomadClient =
-  proc fakeSend(verb: HttpMethod, url: string): string =
-    f.requests.add((verb, url))
-    f.responses.getOrDefault(parseUri(url).path, "{}")
-
   proc fakeRun(cmd: seq[string], workingDir: Path): int =
     f.commands.add((cmd, workingDir))
     if f.exitCodes.len > 0:
@@ -31,13 +22,19 @@ proc client*(f: FakeNomad, dryRun = false, detach = false, purge = false): Nomad
 
   proc fakeCapture(cmd: seq[string], workingDir: Path): string =
     f.captures.add((cmd, workingDir))
-    f.specOutput.getOrDefault(cmd[^1], """{"Job": {}}""")
+    let key = cmd[^1]
+    if f.responses.hasKey(key):
+      return f.responses[key]
+    if f.specOutput.hasKey(key):
+      return f.specOutput[key]
+    if cmd.len >= 3 and cmd[0 .. 2] == @["nomad", "operator", "api"]:
+      return "{}"
+    """{"Job": {}}"""
 
   NomadClient(
     dryRun: dryRun,
     detach: detach,
     purge: purge,
-    api: NomadApi(server: testServer, send: fakeSend),
     runCmd: fakeRun,
     captureCmd: fakeCapture,
   )

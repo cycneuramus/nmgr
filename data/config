@@ -3,8 +3,8 @@
 # Nomad jobs base directory
 base_dir = "~/nomad"
 
-# Nomad HTTP API URL
-nomad_url = "http://127.0.0.1:4646"
+# Nomad connection settings come from standard Nomad environment variables
+# such as NOMAD_ADDR, NOMAD_TOKEN, NOMAD_CACERT and NOMAD_CLIENT_CERT
 
 # Directories to ignore when discovering job specs
 ignore_dirs = ".git .github"
