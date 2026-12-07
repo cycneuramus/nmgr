@@ -52,4 +52,13 @@ proc definedJobs*(config: Config): seq[NomadJob] =
         NomadJob(name: name, specPath: filePath, isInfra: name in config.infraJobs)
       )
 
+  for infraJob in config.infraJobs:
+    var found = false
+    for job in result:
+      if job.name == infraJob:
+        found = true
+        break
+    if not found:
+      warn fmt"{infraJob}: no spec found"
+
   result = result.sortedByIt((it.rank(config), it.name))

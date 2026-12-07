@@ -31,7 +31,6 @@ proc captureProcess*(cmd: seq[string], workingDir = Path("")): string =
     fail fmt"{cmdStr} failed: {errOut}"
 
 proc parseNomadJson*(body: string): JsonNode =
-  debug "Parsing JSON response"
   try:
     parseJson(body)
   except JsonParsingError as e:
@@ -60,18 +59,23 @@ proc run(self; cmd: seq[string], workingDir = Path("")): int =
   debug fmt"Executing: {cmdStr}"
   self.runCmd(cmd, workingDir)
 
+proc capture(self; cmd: seq[string], workingDir = Path("")): string =
+  let cmdStr = cmd.join(" ")
+  debug fmt"Executing: {cmdStr}"
+  self.captureCmd(cmd, workingDir)
+
 proc api(self; path: string): JsonNode =
   # Force GET: `operator api` defaults to POST when stdin is not a TTY
 
   self
-  .captureCmd(@["nomad", "operator", "api", "-X", "GET", path], Path(""))
+  .capture(@["nomad", "operator", "api", "-X", "GET", path], Path(""))
   .parseNomadJson()
 
 proc liveImages*(self; jobName: string): seq[string] =
   self.api("/v1/job/" & jobName).images
 
 proc specImages*(self; job: NomadJob): seq[string] =
-  let output = self.captureCmd(
+  let output = self.capture(
     @["nomad", "job", "run", "-output", $job.specPath], job.specPath.parentDir
   )
   output.parseNomadJson(){"Job"}.images
@@ -106,18 +110,18 @@ proc runJob*(self; job: NomadJob) =
   cmd.add($job.specPath)
 
   if self.run(cmd, workingDir = job.specPath.parentDir) != 0:
-    fail fmt"'nomad run' failed for {job.name}"
+    fail fmt"{job.name}: 'nomad run' failed"
   if not self.dryRun:
-    info fmt"Started job: {job.name}"
+    info fmt"{job.name}: started"
 
 proc stopJob*(self; jobName: string) =
   var cmd = @["nomad", "job", "stop"]
   if self.purge:
     cmd.add("-purge")
   if self.run(cmd & jobName) != 0:
-    fail fmt"'nomad job stop' failed for {jobName}"
+    fail fmt"{jobName}: 'nomad job stop' failed"
   if not self.dryRun:
-    info fmt"Stopped job: {jobName} (purge={self.purge})"
+    info fmt"{jobName}: stopped (purge={self.purge})"
 
 proc tailLogs*(self; taskName: string, jobName: string) =
   let allocId = self.allocId(jobName)

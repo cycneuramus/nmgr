@@ -43,12 +43,15 @@ proc matches*(job: NomadJob, target: string, config): bool =
   of "services":
     not job.isInfra
   elif target in config.filters:
-    debug fmt"Using config filter: {target}"
     job.grep(config.filters[target], config)
   else:
     job.name == target
 
 proc resolve*(targets: seq[string], jobs, config): seq[NomadJob] =
+  for target in targets:
+    if target in config.filters:
+      debug fmt"Using config filter: {target}"
+
   var matched = newSeq[bool](targets.len)
   for job in jobs:
     var jobMatched = false

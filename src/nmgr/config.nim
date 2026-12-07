@@ -24,15 +24,14 @@ proc ensureDefaultConfig*() =
   if not fileExists(defaultConfigPath):
     createDir(defaultConfigPath.parentDir)
     writeFile($defaultConfigPath, defaultConfig)
-    echo fmt"Generated default config at {defaultConfigPath}"
+    info fmt"Generated default config at {defaultConfigPath}"
 
 proc parseConfig*(configPath: Path): Config =
-  debug fmt"Loading config from: {configPath}"
   let parser =
     try:
       loadConfig($configPath)
     except CatchableError as e:
-      fail fmt"Error parsing config: {e.msg}"
+      fail fmt"Error parsing config {configPath}: {e.msg}"
 
   with result:
     baseDir = parser.getSectionValue("general", "base_dir", "").Path.expandTilde
@@ -58,4 +57,4 @@ proc parseConfig*(configPath: Path): Config =
         excludeInfra: filter.getOrDefault("exclude_infra", "false").parseBool,
       )
 
-  debug fmt"Config loaded: baseDir={result.baseDir}, filters={result.filters.keys().toSeq()}"
+  debug fmt"Config loaded from {configPath}: baseDir={result.baseDir}, filters={result.filters.keys().toSeq()}"

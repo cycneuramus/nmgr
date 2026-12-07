@@ -22,15 +22,15 @@ _nmgr_completions() {
 
 	case $arg_count in
 		0)
-			actions="$(nmgr --list-actions)"
+			actions="$(nmgr --list-actions 2> /dev/null)"
 			mapfile -t COMPREPLY < <(compgen -W "$actions" -- "$cur")
 			;;
 		*)
-			targets="$(nmgr --list-targets)"
+			targets="$(nmgr --list-targets 2> /dev/null)"
 			if [[ "$action" == @(down|logs|exec|shell) ]]; then
-				jobs="$(nmgr --list-running)"
+				jobs="$(nmgr --list-running 2> /dev/null)"
 			else
-				jobs="$(nmgr list all)"
+				jobs="$(nmgr list all 2> /dev/null)"
 			fi
 			mapfile -t COMPREPLY < <(compgen -W "$targets $jobs" -- "$cur")
 			;;

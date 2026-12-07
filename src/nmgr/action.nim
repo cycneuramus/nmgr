@@ -25,6 +25,8 @@ proc running(nomad; jobs): seq[NomadJob] =
   for job in jobs:
     if job.name in names:
       result.add(job)
+    else:
+      debug fmt"{job.name}: not running; skipping"
 
 proc selectTask(nomad; job: NomadJob): string =
   let tasks = nomad.tasks(job.name)
@@ -49,13 +51,11 @@ proc selectTask(nomad; job: NomadJob): string =
 proc up(jobs, config, nomad) =
   # Jobs arrive ordered: infra first in config order, then services by name
   for job in jobs:
-    debug fmt"Bringing job UP: {job.name}"
     nomad.runJob(job)
 
 proc down(jobs, config, nomad) =
   # Reverse of `up`: services by name, then infra in reverse config order
   for job in running(nomad, jobs).reversed:
-    debug fmt"Bringing job DOWN: {job.name}"
     nomad.stopJob(job.name)
 
 proc image(jobs, nomad) =
@@ -65,7 +65,7 @@ proc image(jobs, nomad) =
       spec = nomad.specImages(job).join("\n")
 
     if live.len == 0 and spec.len == 0:
-      info fmt"Job {job.name} has no container images"
+      info fmt"{job.name}: no container images"
       continue
 
     var separator = ""
@@ -89,22 +89,21 @@ proc exec(job: NomadJob, nomad) =
 proc shell(job: NomadJob, nomad) =
   let task = nomad.selectTask(job)
   for shell in @["bash", "sh"]:
-    debug fmt"Trying shell '{shell}' in {job.name}"
     # 126/127 = shell not found; return otherwise, i.e. on user exit from shell
     if nomad.allocExec(task, job.name, @[shell]) notin {126, 127}:
       return
-  fail fmt"No shell found in {job.name} container"
+  fail fmt"{job.name}: no shell found in container"
 
 proc reconcile(jobs, nomad) =
   for job in running(nomad, jobs):
     if job.isInfra:
-      info fmt"Skipping infra job: {job.name}"
+      debug fmt"{job.name}: skipping infra job"
       continue
     if nomad.liveImages(job.name) == nomad.specImages(job):
-      debug fmt"No changes for {job.name}; skipping"
+      debug fmt"{job.name}: no changes; skipping"
       continue
 
-    info fmt"Reconciling job {job.name}: image changed. Restarting..."
+    info fmt"{job.name}: image changed; restarting"
     nomad.runJob(job)
 
 proc edit(job: NomadJob) =

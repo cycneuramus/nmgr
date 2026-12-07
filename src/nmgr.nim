@@ -3,7 +3,7 @@ import ./nmgr/[action, cli, config, errors, jobs, nomad, target]
 import pkg/argparse
 
 proc main() =
-  addHandler(newConsoleLogger(fmtStr = "$levelname: "))
+  addHandler(newConsoleLogger(fmtStr = "$levelname: ", useStderr = true))
   setLogFilter(lvlInfo)
 
   var argParser = buildParser()
