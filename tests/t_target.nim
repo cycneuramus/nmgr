@@ -29,8 +29,11 @@ cfg.filters["empty"] = Filter(name: "empty", pattern: "no-such-string")
 
 let allJobs = definedJobs(cfg)
 
-proc names(targets: seq[string], adHoc = false): seq[string] =
-  targets.resolve(allJobs, cfg, adHoc).mapIt(it.name)
+proc names(targets: seq[string]): seq[string] =
+  targets.resolve(allJobs, cfg).mapIt(it.name)
+
+proc found(patterns: seq[string]): seq[string] =
+  allJobs.search(patterns, cfg).mapIt(it.name)
 
 suite "builtin targets":
   test "infra keeps config order":
@@ -46,8 +49,8 @@ suite "names and dedup":
   test "job by name":
     check names(@["db"]) == @["db"]
 
-  test "overlapping targets are deduplicated, first occurrence wins":
-    check names(@["web", "all", "web"]) == @["web", "traefik", "consul", "api", "db"]
+  test "output follows job order without duplicates":
+    check names(@["web", "all", "web"]) == @["traefik", "consul", "api", "db", "web"]
 
   test "unknown target raises NmgrError":
     expect NmgrError:
@@ -58,16 +61,19 @@ suite "filters":
     check names(@["proxied"]) == @["web"]
 
   test "extended search includes matching config files only":
-    check names(@["proxied-all"]) == @["api", "traefik", "web"]
+    check names(@["proxied-all"]) == @["traefik", "api", "web"]
 
   test "filter with no matches raises NmgrError":
     expect NmgrError:
       discard names(@["empty"])
 
   test "ad hoc search matches spec contents":
-    check names(@["traefik.enable"], adHoc = true) == @["traefik", "web"]
+    check found(@["traefik.enable"]) == @["traefik", "web"]
+
+  test "ad hoc search unions patterns in job order":
+    check found(@["zzz", "traefik.enable", "db"]) == @["traefik", "db", "web"]
 
   test "ad hoc search with no matches is not an error":
-    check names(@["zzz"], adHoc = true).len == 0
+    check found(@["zzz"]).len == 0
 
 removeDir(root)

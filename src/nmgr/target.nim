@@ -1,8 +1,8 @@
-import std/[algorithm, dirs, files, logging, paths, sequtils, strformat, strutils, tables]
+import std/[dirs, files, logging, paths, strformat, strutils, tables]
 import ./[config, errors, jobs]
 
 # An enum here might be tempting to avoid writing the builtins again
-# in select(), but would actually be worse since all other potential
+# in matches(), but would actually be worse since all other potential
 # targets are strings and thus would need separate handling anyway.
 const builtinTargets* = ["infra", "services", "all"]
 
@@ -10,23 +10,22 @@ using
   jobs: seq[NomadJob]
   config: Config
 
-func infra(jobs, config): seq[NomadJob] =
-  for name in config.infraJobs:
-    result.add(jobs.filterIt(it.name == name))
+proc grep*(job: NomadJob, filter: Filter, config): bool =
+  ## Checks if the job's spec, or optionally its config files, contains
+  ## a line matching the filter pattern
+  if filter.excludeInfra and job.isInfra:
+    return false
 
-func services(jobs, config): seq[NomadJob] =
-  jobs.filterIt(it.isInfra == false).sortedByIt(it.name)
-
-proc findConfigs*(jobDir: Path, configFilePatterns: seq[string]): seq[Path] =
-  for (kind, path) in walkDir(jobDir):
-    if kind == pcFile:
+  var paths = @[job.specPath]
+  if filter.extendedSearch:
+    for (kind, path) in walkDir(job.specPath.parentDir):
+      if kind != pcFile:
+        continue
       let fileName = $path.extractFilename
-      for pattern in configFilePatterns:
+      for pattern in config.jobConfigPatterns:
         if fileName.contains(pattern):
-          result.add(path)
+          paths.add(path)
 
-proc matchesFilter*(job: NomadJob, filter: Filter, paths: seq[Path]): bool =
-  ## Checks if any file in paths contains a line matching the pattern
   for path in paths:
     if not fileExists(path):
       continue
@@ -35,45 +34,40 @@ proc matchesFilter*(job: NomadJob, filter: Filter, paths: seq[Path]): bool =
         debug fmt"{job.name}: File '{path.extractFilename}' matches pattern '{filter.pattern}'"
         return true
 
-proc matching(jobs; filter: Filter, config): seq[NomadJob] =
-  for job in jobs:
-    if filter.excludeInfra and job.isInfra:
-      continue
-
-    var paths = @[job.specPath]
-    if filter.extendedSearch:
-      let configs = findConfigs(job.specPath.parentDir, config.jobConfigPatterns)
-      paths.add(configs)
-
-    if job.matchesFilter(filter, paths):
-      result.add(job)
-
-  result = result.sortedByIt(it.name)
-
-proc select(jobs; target: string, config): seq[NomadJob] =
+proc matches*(job: NomadJob, target: string, config): bool =
   case target
-  of "infra":
-    jobs.infra(config)
-  of "services":
-    jobs.services(config)
   of "all":
-    jobs.infra(config) & jobs.services(config)
+    true
+  of "infra":
+    job.isInfra
+  of "services":
+    not job.isInfra
   elif target in config.filters:
     debug fmt"Using config filter: {target}"
-    jobs.matching(config.filters[target], config)
+    job.grep(config.filters[target], config)
   else:
-    jobs.filterIt(it.name == target)
+    job.name == target
 
-proc resolve*(targets: seq[string], jobs; config; adHoc = false): seq[NomadJob] =
-  for target in targets:
-    let matched =
-      if adHoc:
-        jobs.matching(Filter(pattern: target), config)
-      else:
-        jobs.select(target, config)
+proc resolve*(targets: seq[string], jobs, config): seq[NomadJob] =
+  var matched = newSeq[bool](targets.len)
+  for job in jobs:
+    var jobMatched = false
+    for idx, target in targets:
+      if job.matches(target, config):
+        matched[idx] = true
+        jobMatched = true
+    if jobMatched:
+      result.add(job)
 
-    if matched.len == 0 and not adHoc:
+  for idx, target in targets:
+    if not matched[idx]:
       fail fmt"'{target}' not found"
-    result.add(matched)
 
-  result = result.deduplicate()
+proc search*(
+    jobs: seq[NomadJob], patterns: seq[string], config: Config
+): seq[NomadJob] =
+  for job in jobs:
+    for pattern in patterns:
+      if job.grep(Filter(pattern: pattern), config):
+        result.add(job)
+        break

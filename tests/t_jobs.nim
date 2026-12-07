@@ -1,4 +1,4 @@
-import std/[algorithm, dirs, paths, sequtils, tempfiles, unittest]
+import std/[dirs, paths, sequtils, tempfiles, unittest]
 import nmgr/[config, errors, jobs]
 import ./helpers
 
@@ -24,10 +24,10 @@ suite "definedJobs":
     )
     let cfg =
       Config(baseDir: root, ignoreDirs: @[Path("archive")], infraJobs: @["traefik"])
-    let found = definedJobs(cfg).sortedByIt(it.name)
+    let found = definedJobs(cfg)
 
-    check found.mapIt(it.name) == @["postgres", "traefik", "web"]
-    check found.mapIt(it.isInfra) == @[false, true, false]
+    check found.mapIt(it.name) == @["traefik", "postgres", "web"]
+    check found.mapIt(it.isInfra) == @[true, false, false]
     check found.allIt(not it.isRunning)
     check found[2].specPath == root / Path("web/web.hcl")
 

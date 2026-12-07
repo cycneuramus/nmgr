@@ -1,4 +1,4 @@
-import std/[dirs, logging, paths, strformat, strscans, strutils]
+import std/[algorithm, dirs, logging, paths, strformat, strscans, strutils]
 import ./[config, errors]
 
 const specExts = [".hcl", ".nomad"]
@@ -19,6 +19,14 @@ func parseJobName(spec: string): string =
   for line in spec.splitLines():
     if line.strip().scanf("job$s\"$+\"", result):
       return
+
+func rank(job: NomadJob, config: Config): int =
+  ## Infra jobs sort by their position in config; others sort last
+  let infraJobIdx = config.infraJobs.find(job.name)
+  if infraJobIdx >= 0:
+    infraJobIdx
+  else:
+    high(int)
 
 proc definedJobs*(config: Config): seq[NomadJob] =
   ## Finds Nomad jobs by walking subdirectories of base dir
@@ -44,3 +52,5 @@ proc definedJobs*(config: Config): seq[NomadJob] =
       result.add(
         NomadJob(name: name, specPath: filePath, isInfra: name in config.infraJobs)
       )
+
+  result = result.sortedByIt((it.rank(config), it.name))

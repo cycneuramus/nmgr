@@ -44,7 +44,11 @@ proc main() =
     for job in jobs.mitems:
       job.isRunning = job.name in running
 
-  let targeted = args.targets.resolve(jobs, config, adHoc = action == acFind)
+  let targeted =
+    if action == acFind:
+      search(jobs, args.targets, config)
+    else:
+      resolve(args.targets, jobs, config)
   if targeted.len == 0:
     fail "No jobs targeted"
   if action in singleJobActions and targeted.len > 1:

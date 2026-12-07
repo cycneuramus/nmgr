@@ -22,14 +22,6 @@ using
   config: Config
   nomad: NomadClient
 
-func rank(job: NomadJob, config): int =
-  ## Infra jobs sort by their position in config; others sort last
-  let infraJobIdx = config.infraJobs.find(job.name)
-  if infraJobIdx >= 0:
-    infraJobIdx
-  else:
-    high(int)
-
 proc selectTask(nomad; job: NomadJob): string =
   let tasks = nomad.tasks(job.name)
   if tasks.len == 1:
@@ -51,8 +43,8 @@ proc selectTask(nomad; job: NomadJob): string =
       echo "Please enter a valid number."
 
 proc up(jobs, config, nomad) =
-  # Infra first in config order, then services by name
-  for job in jobs.sortedByIt((it.rank(config), it.name)):
+  # Jobs arrive ordered: infra first in config order, then services by name
+  for job in jobs:
     if job.isRunning:
       debug fmt"Job {job.name} is already running"
       # No continue here since job spec or configs might have changed,
@@ -63,7 +55,7 @@ proc up(jobs, config, nomad) =
 
 proc down(jobs, config, nomad) =
   # Reverse of `up`: services by name, then infra in reverse config order
-  for job in jobs.sortedByIt((it.rank(config), it.name)).reversed:
+  for job in jobs.reversed:
     if not job.isRunning:
       debug fmt"Job {job.name} is not running; skipping"
       continue

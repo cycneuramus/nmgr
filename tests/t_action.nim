@@ -5,13 +5,13 @@ import ./helpers
 let cfg = Config(infraJobs: @["traefik"])
 
 suite "up":
-  test "starts infra first, then services by name":
+  test "starts jobs in the order they were discovered":
     let f = newFake()
     acUp.perform(
       @[
-        mkJob("web"),
-        mkJob("api", running = false),
         mkJob("traefik", running = false, infra = true),
+        mkJob("api", running = false),
+        mkJob("web"),
       ],
       cfg,
       f.client,
