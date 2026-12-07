@@ -6,7 +6,6 @@ const specExts = [".hcl", ".nomad"]
 type NomadJob* = object
   name*: string
   specPath*: Path
-  isRunning*: bool
   isInfra*: bool
 
 proc readSpec(specPath: Path): string =

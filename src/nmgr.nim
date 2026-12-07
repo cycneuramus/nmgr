@@ -1,4 +1,4 @@
-import std/[logging, os, paths, strformat]
+import std/[logging, paths, strformat]
 import ./nmgr/[action, cli, config, errors, jobs, nomad, target]
 import pkg/argparse
 
@@ -35,15 +35,7 @@ proc main() =
       captureCmd: captureProcess,
     )
 
-  var jobs = definedJobs(config)
-  if action notin offlineActions:
-    if findExe("nomad").len == 0:
-      fail "'nomad' executable not found"
-
-    let running = nomad.runningJobNames()
-    for job in jobs.mitems:
-      job.isRunning = job.name in running
-
+  let jobs = definedJobs(config)
   let targeted =
     if action == acFind:
       search(jobs, args.targets, config)

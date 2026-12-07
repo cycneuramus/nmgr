@@ -28,7 +28,6 @@ suite "definedJobs":
 
     check found.mapIt(it.name) == @["traefik", "postgres", "web"]
     check found.mapIt(it.isInfra) == @[true, false, false]
-    check found.allIt(not it.isRunning)
     check found[2].specPath == root / Path("web/web.hcl")
 
   test "missing base dir raises NmgrError":

@@ -13,14 +13,18 @@ type Action* = enum
   acReconcile = "reconcile"
   acEdit = "edit"
 
-const
-  singleJobActions* = {acLogs, acExec, acShell, acEdit}
-  offlineActions* = {acFind, acList, acEdit}
+const singleJobActions* = {acLogs, acExec, acShell, acEdit}
 
 using
   jobs: seq[NomadJob]
   config: Config
   nomad: NomadClient
+
+proc running(nomad; jobs): seq[NomadJob] =
+  let names = nomad.runningJobNames()
+  for job in jobs:
+    if job.name in names:
+      result.add(job)
 
 proc selectTask(nomad; job: NomadJob): string =
   let tasks = nomad.tasks(job.name)
@@ -45,29 +49,17 @@ proc selectTask(nomad; job: NomadJob): string =
 proc up(jobs, config, nomad) =
   # Jobs arrive ordered: infra first in config order, then services by name
   for job in jobs:
-    if job.isRunning:
-      debug fmt"Job {job.name} is already running"
-      # No continue here since job spec or configs might have changed,
-      # hence we leave it up to Nomad
-
     debug fmt"Bringing job UP: {job.name}"
     nomad.runJob(job)
 
 proc down(jobs, config, nomad) =
   # Reverse of `up`: services by name, then infra in reverse config order
-  for job in jobs.reversed:
-    if not job.isRunning:
-      debug fmt"Job {job.name} is not running; skipping"
-      continue
-
+  for job in running(nomad, jobs).reversed:
     debug fmt"Bringing job DOWN: {job.name}"
     nomad.stopJob(job.name)
 
 proc image(jobs, nomad) =
-  for job in jobs:
-    if not job.isRunning:
-      debug fmt"Job {job.name} is not running; skipping"
-      continue
+  for job in running(nomad, jobs):
     let
       live = nomad.liveImages(job.name).join("\n")
       spec = nomad.specImages(job).join("\n")
@@ -104,10 +96,7 @@ proc shell(job: NomadJob, nomad) =
   fail fmt"No shell found in {job.name} container"
 
 proc reconcile(jobs, nomad) =
-  for job in jobs:
-    if not job.isRunning:
-      debug fmt"Job {job.name} is not running; skipping"
-      continue
+  for job in running(nomad, jobs):
     if job.isInfra:
       info fmt"Skipping infra job: {job.name}"
       continue

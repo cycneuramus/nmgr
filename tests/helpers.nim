@@ -39,13 +39,18 @@ proc client*(f: FakeNomad, dryRun = false, detach = false, purge = false): Nomad
     captureCmd: fakeCapture,
   )
 
-proc mkJob*(name: string, running = true, infra = false): NomadJob =
+proc mkJob*(name: string, infra = false): NomadJob =
   NomadJob(
     name: name,
     specPath: Path("/jobs") / Path(name) / Path(name & ".hcl"),
-    isRunning: running,
     isInfra: infra,
   )
+
+proc runningJson*(names: openArray[string]): string =
+  var jobs = newJArray()
+  for name in names:
+    jobs.add(%*{"Name": name, "Status": "running"})
+  $jobs
 
 proc jobNode(tasks: openArray[(string, string)]): JsonNode =
   ## One task group; each task is (name, image)
