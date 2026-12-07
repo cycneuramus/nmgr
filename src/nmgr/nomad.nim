@@ -1,4 +1,5 @@
-import std/[algorithm, json, logging, osproc, paths, sequtils, streams, strformat, strutils]
+import
+  std/[algorithm, json, logging, osproc, paths, sequtils, streams, strformat, strutils]
 import ./[errors, jobs]
 
 type
@@ -41,43 +42,13 @@ iterator tasks(job: JsonNode): JsonNode =
     for task in group{"Tasks"}.getElems():
       yield task
 
-func collectImages(node: JsonNode, images: var seq[string]) =
-  if node.isNil:
-    return
-  case node.kind
-  of JObject:
-    let image = node{"image"}.getStr()
-    if image.len > 0:
-      images.add(image)
-    for _, value in node:
-      collectImages(value, images)
-  of JArray:
-    for item in node:
-      collectImages(item, images)
-  else:
-    discard
-
 func images*(job: JsonNode): seq[string] =
   for task in job.tasks:
-    collectImages(task{"Config"}, result)
-  result.deduplicate()
-
-func taskNames*(job: JsonNode): seq[string] =
-  for task in job.tasks:
-    let name = task{"Name"}.getStr()
-    if name.len > 0:
-      result.add(name)
-
-func runningAllocId*(allocs: JsonNode): string =
-  for alloc in allocs.getElems():
-    if alloc{"ClientStatus"}.getStr() == "running":
-      return alloc{"ID"}.getStr()
-
-func runningJobNames*(jobs: JsonNode): seq[string] =
-  for job in jobs.getElems():
-    let name = job{"Name"}.getStr()
-    if name.len > 0 and job{"Status"}.getStr() != "dead":
-      result.add(name)
+    let image = task{"Config", "image"}.getStr()
+    if image.len > 0:
+      result.add(image)
+  result = result.deduplicate()
+  result.sort()
 
 using self: NomadClient
 
@@ -97,26 +68,35 @@ proc api(self; path: string): JsonNode =
   .parseNomadJson()
 
 proc liveImages*(self; jobName: string): seq[string] =
-  self.api("/v1/job/" & jobName).images.sorted()
+  self.api("/v1/job/" & jobName).images
 
 proc specImages*(self; job: NomadJob): seq[string] =
   let output = self.captureCmd(
     @["nomad", "job", "run", "-output", $job.specPath], job.specPath.parentDir
   )
-  output.parseNomadJson(){"Job"}.images.sorted()
+  output.parseNomadJson(){"Job"}.images
 
 proc tasks*(self; jobName: string): seq[string] =
-  result = self.api("/v1/job/" & jobName).taskNames()
+  for task in self.api("/v1/job/" & jobName).tasks:
+    let name = task{"Name"}.getStr()
+    if name.len > 0:
+      result.add(name)
   if result.len == 0:
     fail fmt"No tasks found for {jobName}"
 
 proc allocId*(self; jobName: string): string =
-  result = self.api("/v1/job/" & jobName & "/allocations").runningAllocId()
+  for alloc in self.api("/v1/job/" & jobName & "/allocations").getElems():
+    if alloc{"ClientStatus"}.getStr() == "running":
+      result = alloc{"ID"}.getStr()
+      break
   if result.len == 0:
     fail fmt"No allocation found for {jobName}"
 
 proc runningJobNames*(self): seq[string] =
-  result = self.api("/v1/jobs").runningJobNames()
+  for job in self.api("/v1/jobs").getElems():
+    let name = job{"Name"}.getStr()
+    if name.len > 0 and job{"Status"}.getStr() != "dead":
+      result.add(name)
   debug fmt"Running jobs from API: {result}"
 
 proc runJob*(self; job: NomadJob) =

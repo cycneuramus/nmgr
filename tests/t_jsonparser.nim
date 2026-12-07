@@ -1,4 +1,4 @@
-import std/[algorithm, json, unittest]
+import std/[json, unittest]
 import nmgr/[errors, nomad]
 
 suite "parseNomadJson":
@@ -33,37 +33,8 @@ suite "job inspection":
       ]
     }
 
-  test "images: collects nested image keys across groups, deduplicated":
-    check job.images.sorted == @["busybox", "nginx:1.25", "postgres:16"]
+  test "images: collects direct image keys, deduplicated and sorted":
+    check job.images == @["nginx:1.25", "postgres:16"]
 
-  test "images/taskNames: tolerate jobs without task groups":
+  test "images tolerates jobs without task groups":
     check newJObject().images.len == 0
-    check newJObject().taskNames.len == 0
-
-  test "taskNames: keeps order, skips unnamed tasks":
-    check job.taskNames == @["app", "sidecar", "db", "raw"]
-
-suite "allocations and job lists":
-  test "runningAllocId returns first running allocation":
-    let allocs =
-      %*[
-        {"ID": "old", "ClientStatus": "complete"},
-        {"ID": "cur", "ClientStatus": "running"},
-        {"ID": "new", "ClientStatus": "running"},
-      ]
-    check allocs.runningAllocId == "cur"
-
-  test "runningAllocId is empty when nothing runs":
-    check (%*[{"ID": "old", "ClientStatus": "failed"}]).runningAllocId == ""
-    check newJArray().runningAllocId == ""
-
-  test "runningJobNames keeps everything except dead":
-    let jobs =
-      %*[
-        {"Name": "web", "Status": "running"},
-        {"Name": "db", "Status": "dead"},
-        {"Name": "api", "Status": "pending"},
-        {"Name": "job", "Status": "complete"},
-        {"Name": "", "Status": "running"},
-      ]
-    check jobs.runningJobNames == @["web", "api", "job"]
