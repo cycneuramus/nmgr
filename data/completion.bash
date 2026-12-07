@@ -5,8 +5,7 @@ _nmgr_completions() {
 	_init_completion || return
 
 	if [[ $cur == -* ]]; then
-		options="$(nmgr --list-options)"
-		mapfile -t COMPREPLY < <(compgen -W "$options" -- "$cur")
+		mapfile -t COMPREPLY < <(compgen -W "$(_parse_help "$1")" -- "$cur")
 		return
 	fi
 

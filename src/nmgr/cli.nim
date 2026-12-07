@@ -1,21 +1,9 @@
-import std/[algorithm, parsecfg, streams, strutils, tables]
-import ./[action, completion, config, nomad, target]
+import std/[appdirs, dirs, parsecfg, paths, streams, strformat, tables]
+import ./[action, config, nomad, target]
 import pkg/argparse
 
 const version = staticRead("../../nmgr.nimble").newStringStream.loadConfig
   .getSectionValue("", "version")
-
-# HACK: parse help text for --list-options
-func listOpts*(help: string): seq[string] =
-  for line in help.splitLines:
-    let trimmed = line.strip()
-    if trimmed.startsWith('-'):
-      for chunk in trimmed.split({' ', ','}):
-        if chunk.len > 1 and chunk[0] == '-':
-          # Remove anything after '=' (e.g. "--config=CONFIG")
-          let clean = chunk.split('=')[0]
-          result.add(clean)
-  result.sort()
 
 template buildParser*(): untyped =
   newParser("nmgr"):
@@ -30,12 +18,6 @@ template buildParser*(): untyped =
     flag("--list-actions", help = "List all available actions", shortcircuit = true)
     flag("--list-targets", help = "List all available targets", shortcircuit = true)
     flag(
-      "--list-options",
-      help = "List all available options",
-      hidden = true,
-      shortcircuit = true,
-    )
-    flag(
       "--list-running",
       help = "List running jobs from Nomad",
       hidden = true,
@@ -48,6 +30,20 @@ template buildParser*(): untyped =
 
     arg("action", help = "Action to perform")
     arg("targets", help = "Targets to operate on", nargs = -1)
+
+proc genCompletion*() =
+  const completionScript = staticRead("../../data/completion.bash")
+  let scriptPath = appdirs.getDataDir() / Path("bash-completion/completions/nmgr")
+
+  createDir(scriptPath.parentDir)
+
+  if fileExists($scriptPath) and
+      readFile($scriptPath).strip() == completionScript.strip():
+    echo fmt"Completion script is already up-to-date at {scriptPath}"
+    return
+
+  writeFile($scriptPath, completionScript)
+  echo fmt"Bash completion script installed at {scriptPath}"
 
 proc handleShortCircuit*(e: ref ShortCircuit) =
   case e.flag
@@ -65,8 +61,6 @@ proc handleShortCircuit*(e: ref ShortCircuit) =
       echo t
     for f in parseConfig(defaultConfigPath).filters.keys:
       echo f
-  of "list_options":
-    echo listOpts(e.help).join("\n")
   of "list_running":
     for job in NomadClient(runCmd: runProcess, captureCmd: captureProcess).runningJobNames():
       echo job
