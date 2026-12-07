@@ -1,6 +1,4 @@
-type
-  NmgrError* = object of CatchableError
-  ConfigError* = object of NmgrError
-  JobError* = object of NmgrError
-  NomadError* = object of NmgrError
-  TargetError* = object of NmgrError
+type NmgrError* = object of CatchableError
+
+template fail*(msg: string) =
+  raise newException(NmgrError, msg)

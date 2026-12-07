@@ -31,6 +31,6 @@ suite "definedJobs":
     check found.allIt(not it.isRunning)
     check found[2].specPath == root / Path("web/web.hcl")
 
-  test "missing base dir raises JobError":
-    expect JobError:
+  test "missing base dir raises NmgrError":
+    expect NmgrError:
       discard definedJobs(Config(baseDir: root / Path("nope")))

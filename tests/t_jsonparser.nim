@@ -5,9 +5,9 @@ suite "parseNomadJson":
   test "parses valid JSON":
     check parseNomadJson("""{"ID": "x"}""")["ID"].getStr == "x"
 
-  test "wraps parse failures in NomadError":
+  test "wraps parse failures in NmgrError":
     for body in ["", "not json", """{"unterminated": """]:
-      expect NomadError:
+      expect NmgrError:
         discard parseNomadJson(body)
 
 suite "job inspection":

@@ -1,5 +1,5 @@
-import std/[algorithm, dirs, files, paths, sequtils, strformat, strutils, tables]
-import ./[config, errors, jobs, logging]
+import std/[algorithm, dirs, files, logging, paths, sequtils, strformat, strutils, tables]
+import ./[config, errors, jobs]
 
 # An enum here might be tempting to avoid writing the builtins again
 # in select(), but would actually be worse since all other potential
@@ -73,7 +73,7 @@ proc resolve*(targets: seq[string], jobs; config; adHoc = false): seq[NomadJob] 
         jobs.select(target, config)
 
     if matched.len == 0 and not adHoc:
-      raise newException(TargetError, fmt"'{target}' not found")
+      fail fmt"'{target}' not found"
     result.add(matched)
 
   result = result.deduplicate()

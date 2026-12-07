@@ -88,7 +88,7 @@ suite "shell":
 
   test "raises when no shell exists":
     let f = shellFake(@[127, 126])
-    expect NomadError:
+    expect NmgrError:
       acShell.perform(@[mkJob("web")], cfg, f.client)
 
 suite "edit":

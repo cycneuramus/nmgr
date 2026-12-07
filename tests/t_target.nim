@@ -49,8 +49,8 @@ suite "names and dedup":
   test "overlapping targets are deduplicated, first occurrence wins":
     check names(@["web", "all", "web"]) == @["web", "traefik", "consul", "api", "db"]
 
-  test "unknown target raises TargetError":
-    expect TargetError:
+  test "unknown target raises NmgrError":
+    expect NmgrError:
       discard names(@["nope"])
 
 suite "filters":
@@ -60,8 +60,8 @@ suite "filters":
   test "extended search includes matching config files only":
     check names(@["proxied-all"]) == @["api", "traefik", "web"]
 
-  test "filter with no matches raises TargetError":
-    expect TargetError:
+  test "filter with no matches raises NmgrError":
+    expect NmgrError:
       discard names(@["empty"])
 
   test "ad hoc search matches spec contents":

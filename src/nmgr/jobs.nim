@@ -1,5 +1,5 @@
-import std/[dirs, paths, strformat, strscans, strutils]
-import ./[config, errors, logging]
+import std/[dirs, logging, paths, strformat, strscans, strutils]
+import ./[config, errors]
 
 const specExts = [".hcl", ".nomad"]
 
@@ -13,7 +13,7 @@ proc readSpec(specPath: Path): string =
   try:
     readFile($specPath)
   except CatchableError as e:
-    raise newException(JobError, fmt"Unable to read spec file {specPath}: {e.msg}")
+    fail fmt"Unable to read spec file {specPath}: {e.msg}"
 
 func parseJobName(spec: string): string =
   for line in spec.splitLines():
@@ -23,7 +23,7 @@ func parseJobName(spec: string): string =
 proc definedJobs*(config: Config): seq[NomadJob] =
   ## Finds Nomad jobs by walking subdirectories of base dir
   if not dirExists(config.baseDir):
-    raise newException(JobError, fmt"Base directory not found: {config.baseDir}")
+    fail fmt"Base directory not found: {config.baseDir}"
 
   for (dirKind, dirPath) in walkDir(config.baseDir):
     if dirKind != pcDir:

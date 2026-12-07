@@ -1,5 +1,5 @@
-import std/[os, paths, strformat]
-import ./nmgr/[action, cli, config, errors, jobs, logging, nomad, target]
+import std/[logging, os, paths, strformat]
+import ./nmgr/[action, cli, config, errors, jobs, nomad, target]
 import pkg/argparse
 
 proc main() =
@@ -26,7 +26,7 @@ proc main() =
       try:
         parseEnum[Action](args.action)
       except ValueError:
-        raise newException(NmgrError, fmt"Unknown action: '{args.action}'")
+        fail fmt"Unknown action: '{args.action}'"
     nomad = NomadClient(
       dryRun: args.dry_run,
       detach: args.detach,
@@ -38,7 +38,7 @@ proc main() =
   var jobs = definedJobs(config)
   if action notin offlineActions:
     if findExe("nomad").len == 0:
-      raise newException(NmgrError, "'nomad' executable not found")
+      fail "'nomad' executable not found"
 
     let running = nomad.runningJobNames()
     for job in jobs.mitems:
@@ -46,9 +46,9 @@ proc main() =
 
   let targeted = args.targets.resolve(jobs, config, adHoc = action == acFind)
   if targeted.len == 0:
-    raise newException(TargetError, "No jobs targeted")
+    fail "No jobs targeted"
   if action in singleJobActions and targeted.len > 1:
-    raise newException(NmgrError, fmt"The '{action}' action only supports a single job")
+    fail fmt"The '{action}' action only supports a single job"
 
   action.perform(targeted, config, nomad)
 

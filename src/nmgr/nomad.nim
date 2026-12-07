@@ -1,5 +1,5 @@
-import std/[algorithm, json, osproc, paths, sequtils, streams, strformat, strutils]
-import ./[errors, jobs, logging]
+import std/[algorithm, json, logging, osproc, paths, sequtils, streams, strformat, strutils]
+import ./[errors, jobs]
 
 type
   Runner* = proc(cmd: seq[string], workingDir: Path): int
@@ -27,14 +27,14 @@ proc captureProcess*(cmd: seq[string], workingDir = Path("")): string =
   let errOut = process.errorStream.readAll().strip()
   if process.waitForExit() != 0:
     let cmdStr = cmd.join(" ")
-    raise newException(NomadError, fmt"{cmdStr} failed: {errOut}")
+    fail fmt"{cmdStr} failed: {errOut}"
 
 proc parseNomadJson*(body: string): JsonNode =
   debug "Parsing JSON response"
   try:
     parseJson(body)
   except JsonParsingError as e:
-    raise newException(NomadError, fmt"Failed to parse JSON response: {e.msg}")
+    fail fmt"Failed to parse JSON response: {e.msg}"
 
 iterator tasks(job: JsonNode): JsonNode =
   for group in job{"TaskGroups"}.getElems():
@@ -108,12 +108,12 @@ proc specImages*(self; job: NomadJob): seq[string] =
 proc tasks*(self; jobName: string): seq[string] =
   result = self.api("/v1/job/" & jobName).taskNames()
   if result.len == 0:
-    raise newException(NomadError, fmt"No tasks found for {jobName}")
+    fail fmt"No tasks found for {jobName}"
 
 proc allocId*(self; jobName: string): string =
   result = self.api("/v1/job/" & jobName & "/allocations").runningAllocId()
   if result.len == 0:
-    raise newException(NomadError, fmt"No allocation found for {jobName}")
+    fail fmt"No allocation found for {jobName}"
 
 proc runningJobNames*(self): seq[string] =
   result = self.api("/v1/jobs").runningJobNames()
@@ -126,7 +126,7 @@ proc runJob*(self; job: NomadJob) =
   cmd.add($job.specPath)
 
   if self.run(cmd, workingDir = job.specPath.parentDir) != 0:
-    raise newException(NomadError, fmt"'nomad run' failed for {job.name}")
+    fail fmt"'nomad run' failed for {job.name}"
   if not self.dryRun:
     info fmt"Started job: {job.name}"
 
@@ -135,7 +135,7 @@ proc stopJob*(self; jobName: string) =
   if self.purge:
     cmd.add("-purge")
   if self.run(cmd & jobName) != 0:
-    raise newException(NomadError, fmt"'nomad job stop' failed for {jobName}")
+    fail fmt"'nomad job stop' failed for {jobName}"
   if not self.dryRun:
     info fmt"Stopped job: {jobName} (purge={self.purge})"
 

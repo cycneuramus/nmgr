@@ -1,5 +1,5 @@
-import std/[algorithm, os, paths, strformat, strutils]
-import ./[config, errors, jobs, logging, nomad]
+import std/[algorithm, logging, os, paths, strformat, strutils]
+import ./[config, errors, jobs, nomad]
 
 type Action* = enum
   acUp = "up"
@@ -109,7 +109,7 @@ proc shell(job: NomadJob, nomad) =
     # 126/127 = shell not found; return otherwise, i.e. on user exit from shell
     if nomad.allocExec(task, job.name, @[shell]) notin {126, 127}:
       return
-  raise newException(NomadError, fmt"No shell found in {job.name} container")
+  fail fmt"No shell found in {job.name} container"
 
 proc reconcile(jobs, nomad) =
   for job in jobs:
@@ -132,7 +132,7 @@ proc edit(job: NomadJob) =
     editor = getEnv("EDITOR")
 
   if editor.len == 0:
-    raise newException(NmgrError, "$EDITOR environment variable not set")
+    fail "$EDITOR environment variable not set"
 
   let cmd = parseCmdLine(editor) & $spec
   discard runProcess(cmd)

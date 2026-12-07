@@ -1,7 +1,7 @@
 import
   std/
-    [appdirs, dirs, files, parsecfg, paths, sequtils, strformat, strutils, tables, with]
-import ./[errors, logging]
+    [appdirs, dirs, files, logging, parsecfg, paths, sequtils, strformat, strutils, tables, with]
+import ./errors
 
 type
   Filter* = object
@@ -32,7 +32,7 @@ proc parseConfig*(configPath: Path): Config =
     try:
       loadConfig($configPath)
     except CatchableError as e:
-      raise newException(ConfigError, fmt"Error parsing config: {e.msg}")
+      fail fmt"Error parsing config: {e.msg}"
 
   with result:
     baseDir = parser.getSectionValue("general", "base_dir", "").Path.expandTilde
@@ -50,9 +50,7 @@ proc parseConfig*(configPath: Path): Config =
         filter = parser[section]
         pattern = filter.getOrDefault("pattern", "")
       if pattern.strip.len == 0:
-        raise newException(
-          ConfigError, fmt"Filter '{name}' is missing a non-empty pattern"
-        )
+        fail fmt"Filter '{name}' is missing a non-empty pattern"
       result.filters[name] = Filter(
         name: name,
         pattern: pattern,

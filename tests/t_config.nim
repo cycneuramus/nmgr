@@ -49,12 +49,12 @@ pattern = "postgres"
     check cfg.filters["a.b"].name == "a.b"
     check cfg.filters["a.b"].pattern == "foo"
 
-  test "filter without pattern raises ConfigError":
-    expect ConfigError:
+  test "filter without pattern raises NmgrError":
+    expect NmgrError:
       discard configFrom("[filter.web]\nextended_search = true\n")
 
-  test "filter with empty pattern raises ConfigError":
-    expect ConfigError:
+  test "filter with empty pattern raises NmgrError":
+    expect NmgrError:
       discard configFrom("[filter.web]\npattern = \"\"\n")
 
   test "applies defaults for missing keys":
@@ -69,8 +69,8 @@ pattern = "postgres"
     let cfg = configFrom(shipped)
     check cfg.baseDir == Path("~/nomad").expandTilde()
 
-  test "missing file raises ConfigError":
-    expect ConfigError:
+  test "missing file raises NmgrError":
+    expect NmgrError:
       discard parseConfig(dir / Path("does-not-exist"))
 
 removeDir(dir)

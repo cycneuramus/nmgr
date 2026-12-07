@@ -25,10 +25,10 @@ suite "runJob":
     check f.commands[0][0] == @["nomad", "run", "-detach", "/jobs/web/web.hcl"]
     check f.commands[1][0] == @["nomad", "run", "/jobs/traefik/traefik.hcl"]
 
-  test "non-zero exit raises NomadError":
+  test "non-zero exit raises NmgrError":
     let f = newFake()
     f.exitCodes = @[1]
-    expect NomadError:
+    expect NmgrError:
       f.client.runJob(mkJob("web"))
 
   test "dry run executes nothing":
@@ -47,10 +47,10 @@ suite "stopJob":
     f.client.stopJob("web")
     check f.commands == @[(@["nomad", "job", "stop", "web"], Path(""))]
 
-  test "non-zero exit raises NomadError":
+  test "non-zero exit raises NmgrError":
     let f = newFake()
     f.exitCodes = @[1]
-    expect NomadError:
+    expect NmgrError:
       f.client.stopJob("web")
 
   test "dry run executes nothing":
@@ -73,12 +73,12 @@ suite "queries":
   test "allocId raises when nothing is running":
     let f = newFake()
     f.responses["/v1/job/web/allocations"] = "[]"
-    expect NomadError:
+    expect NmgrError:
       discard f.client.allocId("web")
 
   test "tasks raises when the job has none":
     let f = newFake() # default body "{}"
-    expect NomadError:
+    expect NmgrError:
       discard f.client.tasks("web")
 
   test "runningJobNames queries /v1/jobs":
@@ -118,6 +118,6 @@ suite "real processes":
   test "captureProcess closes stdin":
     check captureProcess(@["sh", "-c", "timeout 2 cat"]) == ""
 
-  test "captureProcess raises NomadError on failure":
-    expect NomadError:
+  test "captureProcess raises NmgrError on failure":
+    expect NmgrError:
       discard captureProcess(@["sh", "-c", "echo oops >&2; exit 2"])
