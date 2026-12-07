@@ -42,6 +42,21 @@ pattern = "postgres"
       )
     check cfg.filters["db"] == Filter(name: "db", pattern: "postgres")
 
+  test "keeps dots after the filter prefix in the name":
+    let cfg = configFrom("[filter.a.b]\npattern = \"foo\"\n")
+    check cfg.filters.len == 1
+    check cfg.filters.hasKey("a.b")
+    check cfg.filters["a.b"].name == "a.b"
+    check cfg.filters["a.b"].pattern == "foo"
+
+  test "filter without pattern raises ConfigError":
+    expect ConfigError:
+      discard configFrom("[filter.web]\nextended_search = true\n")
+
+  test "filter with empty pattern raises ConfigError":
+    expect ConfigError:
+      discard configFrom("[filter.web]\npattern = \"\"\n")
+
   test "applies defaults for missing keys":
     let cfg = configFrom("[general]\nbase_dir = \"/srv/jobs\"\n")
     check cfg.baseDir == Path("/srv/jobs")

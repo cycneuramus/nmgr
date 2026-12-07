@@ -46,11 +46,16 @@ proc parseConfig*(configPath: Path): Config =
   for section in parser.sections:
     if section.startsWith("filter."):
       let
-        name = section.split(".")[1]
+        name = section["filter.".len .. ^1]
         filter = parser[section]
+        pattern = filter.getOrDefault("pattern", "")
+      if pattern.strip.len == 0:
+        raise newException(
+          ConfigError, fmt"Filter '{name}' is missing a non-empty pattern"
+        )
       result.filters[name] = Filter(
         name: name,
-        pattern: filter.getOrDefault("pattern", ""),
+        pattern: pattern,
         extendedSearch: filter.getOrDefault("extended_search", "false").parseBool,
         excludeInfra: filter.getOrDefault("exclude_infra", "false").parseBool,
       )
