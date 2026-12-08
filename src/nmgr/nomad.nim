@@ -51,7 +51,7 @@ func images*(job: JsonNode): seq[string] =
 
 using self: NomadClient
 
-proc run(self; cmd: seq[string], workingDir = Path("")): int =
+proc run*(self; cmd: seq[string], workingDir = Path("")): int =
   let cmdStr = cmd.join(" ")
   if self.dryRun:
     info fmt"[DRY RUN] {cmdStr}"

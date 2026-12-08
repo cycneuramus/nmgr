@@ -106,7 +106,7 @@ proc reconcile(jobs, nomad) =
     info fmt"{job.name}: image changed; restarting"
     nomad.runJob(job)
 
-proc edit(job: NomadJob) =
+proc edit(nomad: NomadClient, job: NomadJob) =
   let
     spec = job.specPath
     editor = getEnv("EDITOR")
@@ -115,7 +115,7 @@ proc edit(job: NomadJob) =
     fail "$EDITOR environment variable not set"
 
   let cmd = parseCmdLine(editor) & $spec
-  discard runProcess(cmd)
+  discard nomad.run(cmd)
 
 proc perform*(action: Action, jobs, config, nomad) =
   case action
@@ -137,4 +137,4 @@ proc perform*(action: Action, jobs, config, nomad) =
   of acShell:
     shell(jobs[0], nomad)
   of acEdit:
-    edit(jobs[0])
+    edit(nomad, jobs[0])
