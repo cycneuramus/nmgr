@@ -46,7 +46,7 @@ proc main() =
   if action in singleJobActions and targeted.len > 1:
     fail fmt"The '{action}' action only supports a single job"
 
-  action.perform(targeted, config, nomad)
+  action.perform(targeted, nomad)
 
 when isMainModule:
   try:

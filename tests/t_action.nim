@@ -8,7 +8,7 @@ suite "up":
   test "starts jobs in the order they were discovered":
     let f = newFake()
     acUp.perform(
-      @[mkJob("traefik", infra = true), mkJob("api"), mkJob("web")], cfg, f.client
+      @[mkJob("traefik", infra = true), mkJob("api"), mkJob("web")], f.client
     )
     check f.commands.mapIt(it[0][^1]) ==
       @["/jobs/traefik/traefik.hcl", "/jobs/api/api.hcl", "/jobs/web/web.hcl"]
@@ -20,7 +20,6 @@ suite "down":
     f.responses["/v1/jobs"] = runningJson(["traefik", "api", "zeta"])
     acDown.perform(
       @[mkJob("traefik", infra = true), mkJob("api"), mkJob("web"), mkJob("zeta")],
-      cfg,
       f.client,
     )
     check f.commands.mapIt(it[0]) ==
@@ -36,7 +35,7 @@ suite "image":
     f.responses["/v1/jobs"] = runningJson(["web"])
     f.responses["/v1/job/web"] = jobJson({"t": "nginx:1"})
     f.specOutput["/jobs/web/web.hcl"] = specJson({"t": "nginx:2"})
-    acImage.perform(@[mkJob("web"), mkJob("stopped")], cfg, f.client)
+    acImage.perform(@[mkJob("web"), mkJob("stopped")], f.client)
     check f.captures.mapIt(it[0][^1]) ==
       @["/v1/jobs", "/v1/job/web", "/jobs/web/web.hcl"]
 
@@ -55,7 +54,6 @@ suite "reconcile":
 
     acReconcile.perform(
       @[mkJob("same"), mkJob("changed"), mkJob("infra", infra = true), mkJob("stopped")],
-      cfg,
       f.client,
     )
     check f.commands.mapIt(it[0]) == @[@["nomad", "run", "/jobs/changed/changed.hcl"]]
@@ -69,27 +67,27 @@ suite "shell":
 
   test "uses bash when available":
     let f = shellFake(@[0])
-    acShell.perform(@[mkJob("web")], cfg, f.client)
+    acShell.perform(@[mkJob("web")], f.client)
     check f.commands.mapIt(it[0][^1]) == @["bash"]
 
   test "a non-zero user exit is not treated as a missing shell":
     let f = shellFake(@[1])
-    acShell.perform(@[mkJob("web")], cfg, f.client)
+    acShell.perform(@[mkJob("web")], f.client)
     check f.commands.len == 1
 
   test "falls back to sh":
     let f = shellFake(@[127, 0])
-    acShell.perform(@[mkJob("web")], cfg, f.client)
+    acShell.perform(@[mkJob("web")], f.client)
     check f.commands.mapIt(it[0][^1]) == @["bash", "sh"]
     check f.commands[1][0] == @["nomad", "alloc", "exec", "-task", "app", "a1", "sh"]
 
   test "raises when no shell exists":
     let f = shellFake(@[127, 126])
     expect NmgrError:
-      acShell.perform(@[mkJob("web")], cfg, f.client)
+      acShell.perform(@[mkJob("web")], f.client)
 
 suite "edit":
   test "requires $EDITOR":
     delEnv("EDITOR")
     expect NmgrError:
-      acEdit.perform(@[mkJob("web")], cfg, newFake().client)
+      acEdit.perform(@[mkJob("web")], newFake().client)

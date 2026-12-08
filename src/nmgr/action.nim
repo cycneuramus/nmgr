@@ -48,13 +48,13 @@ proc selectTask(nomad; job: NomadJob): string =
     except CatchableError:
       echo "Please enter a valid number."
 
-proc up(jobs, config, nomad) =
+proc up(jobs, nomad) =
   # Jobs arrive ordered: infra first in config order, then services by name
   for job in jobs:
     nomad.runJob(job)
 
-proc down(jobs, config, nomad) =
-  # Reverse of `up`: services by name, then infra in reverse config order
+proc down(jobs, nomad) =
+  # Reverse of `up`
   for job in running(nomad, jobs).reversed:
     nomad.stopJob(job.name)
 
@@ -120,12 +120,12 @@ proc edit(nomad: NomadClient, job: NomadJob) =
   if nomad.run(cmd) != 0:
     fail fmt"{job.name}: edit failed"
 
-proc perform*(action: Action, jobs, config, nomad) =
+proc perform*(action: Action, jobs, nomad) =
   case action
   of acUp:
-    up(jobs, config, nomad)
+    up(jobs, nomad)
   of acDown:
-    down(jobs, config, nomad)
+    down(jobs, nomad)
   of acFind, acList:
     for job in jobs:
       echo job.name
