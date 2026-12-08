@@ -27,7 +27,7 @@ _nmgr_completions() {
 			;;
 		*)
 			targets="$(nmgr --list-targets 2> /dev/null)"
-			if [[ "$action" == @(down|logs|exec|shell) ]]; then
+			if [[ "$action" == @(down|exec|image|logs|reconcile|shell) ]]; then
 				jobs="$(nmgr --list-running 2> /dev/null)"
 			else
 				jobs="$(nmgr list all 2> /dev/null)"
