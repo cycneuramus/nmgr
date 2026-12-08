@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.0.0](https://github.com/cycneuramus/nmgr/compare/v1.2.7...v2.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* Simplify CLI and completion
+* Use only Nomad CLI transport
+
+### Features
+
+* Expose --list-{actions,targets} flags ([2763694](https://github.com/cycneuramus/nmgr/commit/276369447234e4ffcb105d857b22ca35a2570d3e))
+
+
+### Bug Fixes
+
+* Broaden definition of running job to include e.g. 'pending' statuses ([7f64459](https://github.com/cycneuramus/nmgr/commit/7f64459ea55d3648d5ca8c8e7740db3af71a0ece))
+* Completion offers only running jobs for image and reconcile actions ([b8b6d0f](https://github.com/cycneuramus/nmgr/commit/b8b6d0fcf4e8def3611364e40152a56cc83290a2))
+* Don't match jobs on empty filter pattern ([a8a3a9e](https://github.com/cycneuramus/nmgr/commit/a8a3a9eacbe07cc875879e61cc075d3f4c3677b0))
+* Edit action respects --dry-run ([ea4d55a](https://github.com/cycneuramus/nmgr/commit/ea4d55a82baa2e82e354eb517520c703a62a7079))
+* Expand home dir tilde for config path ([67336f0](https://github.com/cycneuramus/nmgr/commit/67336f0bcad1def75cbc0756bc8bf25b5234c712))
+* Get Nomad job names by 'ID' field instead of 'Name' (which defaults to ID but can be overridden) ([3492ee5](https://github.com/cycneuramus/nmgr/commit/3492ee5e383435a8f273b0a3c7c251319672b1ea))
+
+
+### Code Refactoring
+
+* Simplify CLI and completion ([90840df](https://github.com/cycneuramus/nmgr/commit/90840df7c279adc79e0c7aea98d4d0cd025d95a0))
+* Use only Nomad CLI transport ([4a205c5](https://github.com/cycneuramus/nmgr/commit/4a205c58e5ccad57032c27f5a251ae657d81f8db))
+
 ## [1.2.7](https://github.com/cycneuramus/nmgr/compare/v1.2.6...v1.2.7) (2026-11-13)
 
 
