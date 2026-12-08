@@ -83,8 +83,10 @@ proc exec(job: NomadJob, nomad) =
   let task = nomad.selectTask(job)
   stdout.write fmt"Command to execute in {task}: "
   let subCmd = readLine(stdin)
-  discard
-    nomad.allocExec(taskName = task, jobName = job.name, subCmd = subCmd.parseCmdLine())
+  if nomad.allocExec(
+    taskName = task, jobName = job.name, subCmd = subCmd.parseCmdLine()
+  ) != 0:
+    fail fmt"{job.name}: exec failed"
 
 proc shell(job: NomadJob, nomad) =
   let task = nomad.selectTask(job)
@@ -115,7 +117,8 @@ proc edit(nomad: NomadClient, job: NomadJob) =
     fail "$EDITOR environment variable not set"
 
   let cmd = parseCmdLine(editor) & $spec
-  discard nomad.run(cmd)
+  if nomad.run(cmd) != 0:
+    fail fmt"{job.name}: edit failed"
 
 proc perform*(action: Action, jobs, config, nomad) =
   case action
