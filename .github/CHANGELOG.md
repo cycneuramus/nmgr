@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/cycneuramus/nmgr/compare/v2.0.0...v2.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* Pick correct allocation in multi-group jobs for logs/exec/shell actions ([790db77](https://github.com/cycneuramus/nmgr/commit/790db7718fea69429d2ae50ebc78c007ecad659b))
+
 ## [2.0.0](https://github.com/cycneuramus/nmgr/compare/v1.2.7...v2.0.0) (2026-12-08)
 
 
