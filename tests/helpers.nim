@@ -49,7 +49,7 @@ proc mkJob*(name: string, infra = false): NomadJob =
 proc runningJson*(names: openArray[string]): string =
   var jobs = newJArray()
   for name in names:
-    jobs.add(%*{"Name": name, "Status": "running"})
+    jobs.add(%*{"ID": name, "Status": "running"})
   $jobs
 
 proc jobNode(tasks: openArray[(string, string)]): JsonNode =

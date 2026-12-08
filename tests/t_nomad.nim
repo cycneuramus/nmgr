@@ -6,7 +6,7 @@ suite "operator api":
   test "queries through the nomad CLI":
     let f = newFake()
     f.responses["/v1/jobs"] =
-      $(%*[{"Name": "web", "Status": "running"}, {"Name": "db", "Status": "dead"}])
+      $(%*[{"ID": "web", "Status": "running"}, {"ID": "db", "Status": "dead"}])
     check f.client.runningJobNames == @["web"]
     check f.captures ==
       @[(@["nomad", "operator", "api", "-X", "GET", "/v1/jobs"], Path(""))]
@@ -84,7 +84,7 @@ suite "queries":
   test "runningJobNames queries /v1/jobs":
     let f = newFake()
     f.responses["/v1/jobs"] =
-      $(%*[{"Name": "web", "Status": "running"}, {"Name": "db", "Status": "dead"}])
+      $(%*[{"ID": "web", "Status": "running"}, {"ID": "db", "Status": "dead"}])
     check f.client.runningJobNames == @["web"]
 
   test "liveImages are sorted":

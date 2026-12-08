@@ -98,9 +98,10 @@ proc allocId*(self; jobName: string): string =
 
 proc runningJobNames*(self): seq[string] =
   for job in self.api("/v1/jobs").getElems():
-    let name = job{"Name"}.getStr()
-    if name.len > 0 and job{"Status"}.getStr() != "dead":
-      result.add(name)
+    # "ID" is the name in hcl specs' `job "..."`
+    let id = job{"ID"}.getStr()
+    if id.len > 0 and job{"Status"}.getStr() != "dead":
+      result.add(id)
   debug fmt"Running jobs from API: {result}"
 
 proc runJob*(self; job: NomadJob) =
