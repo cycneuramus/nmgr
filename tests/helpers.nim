@@ -52,21 +52,21 @@ proc runningJson*(names: openArray[string]): string =
     jobs.add(%*{"ID": name, "Status": "running"})
   $jobs
 
-proc jobNode(tasks: openArray[(string, string)]): JsonNode =
+proc jobNode(tasks: openArray[(string, string)], group = "web"): JsonNode =
   ## One task group; each task is (name, image)
   var ts = newJArray()
   for (name, image) in tasks:
     ts.add(%*{"Name": name, "Config": {"image": image}})
-  %*{"TaskGroups": [{"Tasks": ts}]}
+  %*{"TaskGroups": [{"Name": group, "Tasks": ts}]}
 
-proc jobJson*(tasks: openArray[(string, string)]): string =
-  $jobNode(tasks)
+proc jobJson*(tasks: openArray[(string, string)], group = "web"): string =
+  $jobNode(tasks, group)
 
-proc specJson*(tasks: openArray[(string, string)]): string =
-  $(%*{"Job": jobNode(tasks)})
+proc specJson*(tasks: openArray[(string, string)], group = "web"): string =
+  $(%*{"Job": jobNode(tasks, group)})
 
-proc allocsJson*(id: string): string =
-  $(%*[{"ID": id, "ClientStatus": "running"}])
+proc allocsJson*(id: string, group = "web", status = "running"): string =
+  $(%*[{"ID": id, "ClientStatus": status, "TaskGroup": group}])
 
 proc writeTree*(root: Path, files: openArray[(string, string)]) =
   for (rel, content) in files:

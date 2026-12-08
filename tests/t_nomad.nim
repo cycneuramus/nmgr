@@ -59,22 +59,38 @@ suite "stopJob":
     check f.commands.len == 0
 
 suite "queries":
-  test "allocId picks the running allocation":
+  test "allocId picks the running allocation of the task's group":
     let f = newFake()
     f.responses["/v1/job/web/allocations"] =
       $(
         %*[
-          {"ID": "old", "ClientStatus": "complete"},
-          {"ID": "cur", "ClientStatus": "running"},
+          {"ID": "old", "ClientStatus": "complete", "TaskGroup": "web"},
+          {"ID": "other", "ClientStatus": "running", "TaskGroup": "sidecar"},
+          {"ID": "cur", "ClientStatus": "running", "TaskGroup": "web"},
         ]
       )
-    check f.client.allocId("web") == "cur"
+    check f.client.allocId("web", "web") == "cur"
 
   test "allocId raises when nothing is running":
     let f = newFake()
     f.responses["/v1/job/web/allocations"] = "[]"
     expect NmgrError:
-      discard f.client.allocId("web")
+      discard f.client.allocId("web", "web")
+
+  test "tasks include group and task names":
+    let f = newFake()
+    f.responses["/v1/job/web"] =
+      $(%*{
+        "TaskGroups": [
+          {"Name": "web", "Tasks": [{"Name": "app"}, {"Name": "metrics"}]},
+          {"Name": "sidecar", "Tasks": [{"Name": "proxy"}]},
+        ]
+      })
+    check f.client.tasks("web") == @[
+      Task(group: "web", name: "app"),
+      Task(group: "web", name: "metrics"),
+      Task(group: "sidecar", name: "proxy"),
+    ]
 
   test "tasks raises when the job has none":
     let f = newFake() # default body "{}"
@@ -104,7 +120,8 @@ suite "queries":
     let f = newFake()
     f.responses["/v1/job/web/allocations"] = allocsJson("a1")
     f.exitCodes = @[42]
-    check f.client.allocExec("app", "web", @["ls", "-la"]) == 42
+    check f.client.allocExec(Task(group: "web", name: "app"), "web", @["ls", "-la"]) ==
+      42
     check f.commands[0][0] ==
       @["nomad", "alloc", "exec", "-task", "app", "a1", "ls", "-la"]
 

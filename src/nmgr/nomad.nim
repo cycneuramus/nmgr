@@ -10,6 +10,9 @@ type
     runCmd*: Runner
     captureCmd*: Capturer
 
+  Task* = object
+    group*, name*: string
+
 proc runProcess*(cmd: seq[string], workingDir = Path("")): int =
   let process = startProcess(
     cmd[0], $workingDir, cmd[1 ..^ 1], options = {poUsePath, poParentStreams}
@@ -80,17 +83,18 @@ proc specImages*(self; job: NomadJob): seq[string] =
   )
   output.parseNomadJson(){"Job"}.images
 
-proc tasks*(self; jobName: string): seq[string] =
-  for task in self.api("/v1/job/" & jobName).tasks:
-    let name = task{"Name"}.getStr()
-    if name.len > 0:
-      result.add(name)
+proc tasks*(self; jobName: string): seq[Task] =
+  for group in self.api("/v1/job/" & jobName){"TaskGroups"}.getElems():
+    for task in group{"Tasks"}.getElems():
+      let name = task{"Name"}.getStr()
+      if name.len > 0:
+        result.add(Task(group: group{"Name"}.getStr(), name: name))
   if result.len == 0:
     fail fmt"No tasks found for {jobName}"
 
-proc allocId*(self; jobName: string): string =
+proc allocId*(self; jobName: string, group: string): string =
   for alloc in self.api("/v1/job/" & jobName & "/allocations").getElems():
-    if alloc{"ClientStatus"}.getStr() == "running":
+    if alloc{"ClientStatus"}.getStr() == "running" and alloc{"TaskGroup"}.getStr == group:
       result = alloc{"ID"}.getStr()
       break
   if result.len == 0:
@@ -124,10 +128,10 @@ proc stopJob*(self; jobName: string) =
   if not self.dryRun:
     info fmt"{jobName}: stopped (purge={self.purge})"
 
-proc tailLogs*(self; taskName: string, jobName: string) =
-  let allocId = self.allocId(jobName)
-  discard self.run(@["nomad", "logs", "-f", "-task", taskName, allocId])
+proc tailLogs*(self; task: Task, jobName: string) =
+  let allocId = self.allocId(jobName, task.group)
+  discard self.run(@["nomad", "logs", "-f", "-task", task.name, allocId])
 
-proc allocExec*(self; taskName: string, jobName: string, subCmd: seq[string]): int =
-  let allocId = self.allocId(jobName)
-  self.run(@["nomad", "alloc", "exec", "-task", taskName, allocId] & subCmd)
+proc allocExec*(self; task: Task, jobName: string, subCmd: seq[string]): int =
+  let allocId = self.allocId(jobName, task.group)
+  self.run(@["nomad", "alloc", "exec", "-task", task.name, allocId] & subCmd)

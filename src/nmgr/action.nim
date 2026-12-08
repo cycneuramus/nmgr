@@ -28,14 +28,14 @@ proc running(nomad; jobs): seq[NomadJob] =
     else:
       debug fmt"{job.name}: not running; skipping"
 
-proc selectTask(nomad; job: NomadJob): string =
+proc selectTask(nomad; job: NomadJob): Task =
   let tasks = nomad.tasks(job.name)
   if tasks.len == 1:
     return tasks[0]
 
   echo fmt"Tasks for job {job.name}:"
   for idx, task in tasks:
-    echo fmt"{idx + 1}. {task}"
+    echo fmt"{idx + 1}. {task.name} (group: {task.group})"
 
   while true:
     stdout.write "\nSelect a task (number): "
@@ -77,15 +77,13 @@ proc image(jobs, nomad) =
 
 proc logs(job: NomadJob, nomad) =
   let task = nomad.selectTask(job)
-  nomad.tailLogs(taskName = task, jobName = job.name)
+  nomad.tailLogs(task, job.name)
 
 proc exec(job: NomadJob, nomad) =
   let task = nomad.selectTask(job)
   stdout.write fmt"Command to execute in {task}: "
   let subCmd = readLine(stdin)
-  if nomad.allocExec(
-    taskName = task, jobName = job.name, subCmd = subCmd.parseCmdLine()
-  ) != 0:
+  if nomad.allocExec(task, job.name, subCmd = subCmd.parseCmdLine()) != 0:
     fail fmt"{job.name}: exec failed"
 
 proc shell(job: NomadJob, nomad) =
